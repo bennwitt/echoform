@@ -23,3 +23,5 @@ outputs/
 *.mov
 *.mkv
 *.avi
+!showcase/time-volume.mp4
+!showcase/time-volume-comparison.mp4

@@ -27,5 +27,20 @@
   "palette_contrast": 0.62,
   "palette_mix": 0.94,
   "edge_feather_px": 60.0,
-  "tail_taper": 0.48
+  "tail_taper": 0.48,
+  "volume_slices": 24,
+  "volume_stride": 2,
+  "volume_x": 0.38,
+  "volume_y": 0.22,
+  "volume_scale": 0.7,
+  "volume_depth": 0.3,
+  "volume_tilt": 0.23,
+  "volume_opacity": 0.54,
+  "volume_context": 0.04,
+  "volume_grid": 0.6,
+  "volume_glow": 0.24,
+  "volume_exposure": 1.55,
+  "volume_tail": 0.55,
+  "volume_edge": 35,
+  "volume_shadow": 0.18
 }

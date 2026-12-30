@@ -12,7 +12,7 @@
 ![GLSL](https://img.shields.io/badge/GLSL-GPU_rendering-5586a4?style=flat-square)
 ![Local first](https://img.shields.io/badge/local_first-no_cloud_required-74c69d?style=flat-square)
 
-[**Watch the motion showcase**](#watch-over-the-lens) · [**See the effects**](#two-ways-to-see-time) · [**Scene composites**](#in-the-original-scene) · [**Get started**](#get-running) · [**Inside the engine**](#architecture) · [**Sound as a material**](#sound-as-a-material) · [**Roadmap**](#the-road-ahead)
+[**Watch the motion showcase**](#watch-over-the-lens) · [**Phase 02: Time Volume**](#phase-02--photographic-time-volume) · [**See the effects**](#two-ways-to-see-time) · [**Scene composites**](#in-the-original-scene) · [**Get started**](#get-running) · [**Inside the engine**](#architecture) · [**Sound as a material**](#sound-as-a-material) · [**Roadmap**](#the-road-ahead)
 
 </div>
 
@@ -36,10 +36,65 @@
 | Space-time sculpture | [Isolated layered sculpture MP4](showcase/space-time-sculpture.mp4) |
 | Photographic trail | [Scene-integrated diffusion MP4](showcase/photographic-trail.mp4) |
 | Photographic sculpture | [Scene-integrated layered spectrum MP4](showcase/photographic-sculpture.mp4) |
+| Photographic time volume | [Perspective time-slice MP4](showcase/time-volume.mp4) · [original comparison](showcase/time-volume-comparison.mp4) |
 
-These are actual **native TouchDesigner frame renders**, not generated or approximated still-image animations. All four effects are 540×960 H.264, 30 fps, 163 frames (5.43 seconds), silent and metadata-stripped. The comparison is 1080×960. The source was decoded and resampled to 540×960 lossless PNGs at 60 Hz for the render; every other native cook was exported, preserving the default four-frame sampling interval and synchronizing all outputs. Each of the 163 original-frame exports matched its corresponding normalized source frame pixel-for-pixel. The published original remains the unmodified video-only sample.
+These are actual **native TouchDesigner frame renders**, not generated or approximated still-image animations. All five published effect clips are 540×960 H.264, 30 fps, 163 frames (5.43 seconds), silent and metadata-stripped. Both comparisons are 1080×960. The source was decoded and resampled to 540×960 lossless PNGs at 60 Hz for the render; every other native cook was exported, preserving the default four-frame sampling interval and synchronizing all outputs. Each of the 163 original-frame exports matched its corresponding normalized source frame pixel-for-pixel. The published original remains the unmodified video-only sample.
 
 ---
+
+## Phase 02 / Photographic Time Volume
+
+![Synchronized original and photographic time volume of the overhead bike jump](showcase/time-volume.gif)
+
+**A scene becomes a stack of moments.** In contrast to the earlier eight-echo branches, the fifth output projects as many as 24 real historical image planes and the present into a single fixed-view spatial composition. The photograph's original color, shaded surfaces and silhouette detail remain visible. A subtle luminous contour, translucent scene context, perspective recession and time-plane wire guides make the stack readable; they can be removed for a clean isolated sculpture.
+
+| Cinematic glass stack | Isolated photographic sculpture |
+| --- | --- |
+| ![Real bike slices in a perspective frame grid](previews/time_volume.png) | ![Same moment with context and time grid disabled](previews/time_volume_isolated.png) |
+| Context and grid provide spatial cues. | Set Camera Context and Time-plane Wireframe to zero. |
+
+[Watch the native Time Volume clip](showcase/time-volume.mp4) · [Watch the synchronized original/effect comparison](showcase/time-volume-comparison.mp4).
+
+This is **2.5D temporal projection**, not depth sensing, 3D reconstruction, generative video, or a movable camera. Each plane is an actual source-time sample projected using an invertible planar perspective transform. The fourth-dimension effect comes from treating elapsed time as spatial depth; the wireframe is a visual guide, not a measurement of physical space. The demo uses inverse-luma subject extraction. For human movement with a complex background, supply a good RGBA matte to preserve fine clothing, hands and hair.
+
+### Time Volume controls
+
+| Parameter | Default | Purpose |
+| --- | ---: | --- |
+| Photographic history slices | 24 | Dense ordered source photographs; 1–24 |
+| Time step | 2 | 1–4 cache frames, spans 0.8 s at 60 Hz by default |
+| Depth axis X / Y | 0.38 / 0.22 | Direction and length of the projected time axis |
+| Plane size | 0.70 | Size of the newest plane |
+| Perspective recession | 0.30 | Older planes become smaller |
+| Plane perspective tilt | 0.23 | Projective skew of the image planes |
+| Historical exposure | 0.54 | Weight of past frames |
+| Camera context / glass planes | 0.04 | Translucent background detail; set zero for isolation |
+| Time-plane wireframe | 0.60 | Projected rails and sparse highlighted plane outlines |
+| Photographic contour light | 0.24 | Subtle edge illumination derived from the matte |
+| Source color exposure | 1.55 | Lift the existing photographed colors |
+| Shadow lift | 0.18 | Reveal dark shapes without changing their source hues |
+| Oldest slice taper | 0.55 | Fade the tail gracefully |
+| Source edge feather | 35 px | Suppress cutoffs when the camera cannot supply pixels |
+
+Try a longer Time Step, lower Historical Exposure, and increase Depth Axis X to expose a sustained motion path. Use Freeze History for a still composition and set the grid and context to zero for a clean chronophotograph.
+
+### Engine: dense photographic time planes
+
+```mermaid
+flowchart LR
+    M["Movie File In / aspect-safe limit"] --> R["Original-color matte"]
+    R --> C["Separate 97-frame cache"]
+    C --> T["24 ordered samples + present"]
+    T --> P1["Pass 1: oldest 6"]
+    T --> P2["Pass 2: next 6"]
+    T --> P3["Pass 3: next 6"]
+    T --> P4["Pass 4: newest 6 + present"]
+    P1 --> P2 --> P3 --> P4 --> O["OUT_TIME_VOLUME"]
+```
+
+The GPU passes sample at most eight textures per pass (previous composite or current-size reference plus six/final seven time planes). Each historic image is inverse-projected into its own source coordinates, feathered at source edges, weighted, and alpha-composited oldest to newest. This avoids assuming unlimited simultaneous GPU samplers and leaves the four prior outputs intact. The two caches contain 97 frames each: roughly 682 MiB for 720×1280 RGBA8 snapshots before other textures/driver allocations, and up to ~1.18 GiB of raw storage for two full 1280-square caches. These are sizing estimates; real-time performance depends on source and GPU.
+
+Native macOS validation: all five outputs cooked at 720×1280 with the embedded portrait, at 1280×720 with a synthetic 4K landscape clip, and at 640×480 unchanged with a smaller clip. The exported Time Volume clip is real native GPU output from 163 ordered source-time samples at 30 fps, a 60 Hz normalized timeline, no added audio. The isolated still used the same native history with grid and context disabled.
 
 ## The idea
 
@@ -74,7 +129,7 @@ Both examples were rendered natively on an Apple Silicon Mac with TouchDesigner 
 | ![Original rider and clouds with fading echoes](previews/scene_trail.png) | ![Original rider and clouds with layered blue and amber time slices](previews/scene_sculpture.png) |
 | `OUT_SCENE_TRAIL` | `OUT_SCENE_SCULPTURE` |
 
-The original video becomes the full-resolution canvas at the preview size. Eight past moments are composited into that same camera frame, then the current subject is restored from the original un-tinted pixels using the current matte. The result retains the clouds and the real rider rather than replacing the scene with a black backdrop. **Scene → Historical echo intensity** controls how far into the effect you go; zero with background brightness 1 reproduces the original frame. Background brightness provides optional contrast. The first two silhouette-only outputs remain available. All four share a single history cache.
+The original video becomes the full-resolution canvas at the preview size. Eight past moments are composited into that same camera frame, then the current subject is restored from the original un-tinted pixels using the current matte. The result retains the clouds and the real rider rather than replacing the scene with a black backdrop. **Scene → Historical echo intensity** controls how far into the effect you go; zero with background brightness 1 reproduces the original frame. Background brightness provides optional contrast. The first two silhouette-only outputs remain available. Those four share a single history cache; Time Volume uses its own untinted photographic cache.
 
 ### Over the Lens / The first real-media study
 
@@ -101,12 +156,12 @@ The original video becomes the full-resolution canvas at the preview size. Eight
 1. Install [TouchDesigner](https://derivative.ca/download) for macOS or Windows. Tested: macOS build **2025.33550** on Apple Silicon. The free personal/noncommercial edition supports a maximum of 1280×1280; ECHOFORM automatically limits the input to that bounding box without enlarging smaller clips.
 2. Download [`ECHOFORM.toe`](projects/ECHOFORM.toe) and open it.
 3. Enter the `ECHOFORM` component in `/project1`. The embedded bike clip is selected automatically when **Video File** is blank.
-4. Play the timeline and allow at least 97 cook frames to warm the cache. Inspect `OUT_TRAIL`, `OUT_SCULPTURE`, `OUT_SCENE_TRAIL` and `OUT_SCENE_SCULPTURE`.
+4. Play the timeline and allow at least 97 cook frames to warm the cache. Inspect `OUT_TRAIL`, `OUT_SCULPTURE`, `OUT_SCENE_TRAIL`, `OUT_SCENE_SCULPTURE` and `OUT_TIME_VOLUME`.
 5. Save a copy before experimenting with your own footage.
 
 ### Option B / Use ECHOFORM as a component
 
-[`ECHOFORM.tox`](projects/ECHOFORM.tox) is a reusable native component. Drop it into a TouchDesigner network and explore its **Echoform**, **Trail**, **Sculpture**, **Scene** and **Palette** custom parameter pages. Component import and saved-project reopen still need their separate acceptance tests.
+[`ECHOFORM.tox`](projects/ECHOFORM.tox) is a reusable native component. Drop it into a TouchDesigner network and explore its **Echoform**, **Trail**, **Sculpture**, **Scene**, **Palette** and **Time Volume** custom parameter pages. Component import was tested natively; standalone saved-project reopen is still pending.
 
 ### Option C / Build the graph from source
 
@@ -127,7 +182,7 @@ For setup, warm-up, matte details, export and troubleshooting, use the [full sta
 
 ## The artist's controls
 
-The four renderers share a single rolling history. A small set of controls produces a surprisingly broad visual vocabulary.
+The four original renderers share a single rolling history; Time Volume has its own photographic history and controls. A small set of controls produces a surprisingly broad visual vocabulary.
 
 | Parameter | Default | Creative intent |
 | --- | ---: | --- |
@@ -308,7 +363,7 @@ Each source gets an explicit route, depth, attack/release and bypass. Continuous
    - **2:** luma key for a bright subject against a truly dark background.
    - **3:** full frame for source inspection (opaque newest frames can hide the historical overlays).
    - **4:** dark subject against bright background (default for Over the Lens).
-3. Set **Tint** to 0 to preserve the source colors, or tune its RGB and strength. Select **Axis** (0 horizontal, 1 vertical), depending on the direction of travel. Turn **Freeze History** off, pulse Reset on the history Cache TOP, and allow the cache to warm.
+3. Set **Tint** to 0 to preserve the source colors, or tune its RGB and strength. Select **Axis** (0 horizontal, 1 vertical), depending on the direction of travel. Turn **Freeze History** off, pulse Reset on both `history` and `volume_history` Cache TOPs, and allow the cache to warm.
 4. Adjust the two looks while the clip plays. For a still, freeze the cache and save the sculpture output.
 
 The first version does **not** perform automatic person segmentation or camera stabilization. Complex backgrounds will still need a separate matte; the sample uses a simple contrast heuristic, not subject segmentation. An aligned, numbered RGBA PNG sequence from a local segmentation or matte workflow is a reliable interchange direction, regardless of which model created it.
@@ -334,14 +389,14 @@ This proposed boundary keeps the native project usable without any model install
 | Check | Result |
 | --- | --- |
 | Python bootstrap entry point | Passed native execution in TouchDesigner 2025.33550 on Apple Silicon macOS |
-| Graph integrity | All four renderers have nine ordered temporal inputs plus the live original texture; no reported node errors |
+| Graph integrity | Four original renderers have nine ordered temporal inputs plus source; Time Volume has 24 historical taps across four bounded-sampler passes; no reported native node errors |
 | Native render | Four real-media modes visually inspected and exported at 540×960; no node errors reported |
 | Scene bypass | Zero historical echo intensity and brightness 1 produced a pixel-identical original frame in the first scene edition |
 | Edge feather | Native same-frame comparison at 0 and 60 pixels, visibly dissolving crop edges |
 | Serialization | `.toe` and `.tox` successfully saved |
 | Regression smoke test | Passed with an API double outside TouchDesigner |
-| Portable reopen/import | Not yet tested |
-| Native motion showcase | Four 163-frame, 30 fps MP4s and a synchronized original/effect comparison; all decoded and visually checked |
+| Portable reopen/import | Native component import passed with embedded portrait and 4K/small fixtures; project shell round-tripped, standalone .toe reopen pending |
+| Native motion showcase | Five native 163-frame, 30 fps MP4s and two synchronized comparison clips; visual checks passed |
 | History reset, clip cuts, real-footage alpha, interactive Movie File Out export | Separate acceptance tests pending |
 | Audio features/modulation/sync | Planned; not yet implemented |
 
@@ -352,7 +407,7 @@ cd touchdesigner
 python3 test_graph.py
 ```
 
-It validates four branches, chronological sampling, bounded cache indices, and non-destructive repeated bootstrap behavior. It does **not** execute GLSL or the native TouchDesigner engine.
+It validates all five branches, chronological sampling, bounded cache and sampler indices, and non-destructive repeated bootstrap behavior. It does **not** execute GLSL or the native TouchDesigner engine.
 
 The README's four effect renders are **actual native output**; the source still shows the original camera viewpoint.
 
@@ -370,7 +425,7 @@ echoform/
 ├── projects/
 │   ├── ECHOFORM.toe      # native project snapshot
 │   └── ECHOFORM.tox      # reusable component snapshot
-├── showcase/              # four native MP4 effects + side-by-side MP4 and GIF
+├── showcase/              # five native MP4 effects + synchronized comparisons and GIFs
 ├── samples/
 │   └── overhead-bike.mp4  # embedded default, replaceable via Video File
 └── previews/
@@ -390,11 +445,12 @@ The goal is a studio-quality creative workflow built incrementally, with visible
 | Stage | Direction | Evidence of success |
 | --- | --- | --- |
 | **01 / Temporal core** | Shared cache, four modes, real bike sample, native exports | **Working prototype**, native PNGs and serialized components |
-| **02 / Real media** | Extend real-media ingest: alpha masks, scene-cut reset, correct premultiplication | Golden alpha test clips, no stale ghosts at cuts, consistent preview |
-| **03 / Sound layer** | Local audio inputs, band analysis, envelope smoothing, mapping UI | Synthetic tones/transients and silence select bounded expected controls; bypass works |
-| **04 / Creative instrument** | Saved looks, spectral palettes, editable transfer curves, crop/layout, artist-controlled time mapping | A set of reproducible studies with clear parameter presets |
-| **05 / Export** | Still, image sequence, synchronized video/audio; repeatable offline rendering | Frame counts, timestamps, sync, replay and output verification |
-| **06 / Optional ML** | Local subject tracking and alpha extraction on a separate GPU worker | Evidence-grounded source timestamps, aligned video/mattes; Mac project remains independent |
+| **02 / Photographic Time Volume** | Perspective time-plane stack, raw photographic cache, cinematic and isolated looks | **Native verified**, clip, comparison and stills |
+| **03 / Real media** | Extend real-media ingest: alpha masks, scene-cut reset, correct premultiplication | Golden alpha test clips, no stale ghosts at cuts, consistent preview |
+| **04 / Sound layer** | Local audio inputs, band analysis, envelope smoothing, mapping UI | Synthetic tones/transients and silence select bounded expected controls; bypass works |
+| **05 / Creative instrument** | Saved looks, spectral palettes, editable transfer curves, crop/layout, artist-controlled time mapping | A set of reproducible studies with clear parameter presets |
+| **06 / Export** | Still, image sequence, synchronized video/audio; repeatable offline rendering | Frame counts, timestamps, sync, replay and output verification |
+| **07 / Optional ML** | Local subject tracking and alpha extraction on a separate GPU worker | Evidence-grounded source timestamps, aligned video/mattes; Mac project remains independent |
 
 Potential future explorations include **clip-wide chronophotography**, **temporal offset surfaces**, **motion-aware masks**, **spectral chromatic trails**, and **rhythmic visual compositions**. The fixed-view experiment remains the anchor; camera orbit and true 4D reconstruction are out of scope unless intentionally added later.
 

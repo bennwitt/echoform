@@ -186,8 +186,145 @@ def shader(comp, kind, name, code, x, y, uniform_name, vals, extra=None, scene_u
     setpar(t,'inputextenduv','zero')
     return t
 
-def build():
-    target=op('/project1') or op('/')
+# Unlike the four colored/trail branches, this cache keeps original RGB
+# with the same subject alpha. It can also reveal a little photographic
+# background in each time plane, without tinting the underlying subject.
+VOLUME_MATTE = MATTE.replace(
+    "if(mode==1) rgb=mix(rgb,a*uTint.rgb,clamp(uTint.a,0.,1.));\n"
+    "  else rgb=mix(rgb,uTint.rgb,clamp(uTint.a,0.,1.))*a;",
+    "if(mode==1) rgb=a>1e-5?rgb/a:vec3(0.);"
+)
+
+def volume_shader(ages, previous=False):
+    """Composite 6 time planes per pass, oldest to newest, with bounded samplers."""
+    # First input provides the live resolution or previous composite.
+    begin=1
+    required=begin+len(ages)
+    body=r'''
+uniform vec4 uVolume; // slices, opacity, context, grid
+uniform vec4 uPose; // travel x/y, scale, depth recession
+uniform vec4 uOptic; // tilt, glow, exposure, oldest taper
+uniform vec4 uBorder; // source feather (pixels), shadow lift
+layout(location=0) out vec4 fragColor;
+vec4 over(vec4 f,vec4 b){return f+b*(1.-clamp(f.a,0.,1.));}
+float sat(float v){return clamp(v,0.,1.);}
+float fracAge(float age){return age/max(1.,uVolume.x);}
+vec2 center(float t){return vec2(.5)+(t-.5)*uPose.xy;}
+float planeScale(float t){return uPose.z*(1.-uPose.w*t);}
+mat2 planeBasis(){return mat2(vec2(.89,.18*uOptic.x),vec2(-.27*uOptic.x,1.));}
+vec2 projectPlane(vec2 q,float t){
+  q-=.5;
+  return center(t)+planeBasis()*(q*planeScale(t)/(1.+uOptic.x*q.x));
+}
+vec2 unprojectPlane(vec2 uv,float t){
+  vec2 p=inverse(planeBasis())*(uv-center(t))/max(.1,planeScale(t));
+  return p/max(.25,1.-uOptic.x*p.x)+.5;
+}
+float segment(vec2 p,vec2 a,vec2 b,float thickness){
+  vec2 d=b-a;
+  return 1.-smoothstep(thickness,thickness*2.,length(p-a-d*sat(dot(p-a,d)/max(dot(d,d),1e-6))));
+}
+vec3 wire(vec2 uv){
+  float g=0.;
+  for(int i=0;i<4;i++){
+    vec2 corner=vec2(float(i%2),float(i/2));
+    g=max(g,segment(uv,projectPlane(corner,0.),projectPlane(corner,1.),.0010));
+  }
+  return g*vec3(.27,.50,.68)*uVolume.w;
+}
+vec4 sliceImage(sampler2D tex,vec2 uv,float age){
+  float t=fracAge(age);
+  vec2 q=unprojectPlane(uv,t);
+  if(any(lessThan(q,vec2(0.)))||any(greaterThan(q,vec2(1.)))) return vec4(0.);
+  vec4 source=texture(tex,q);
+  vec2 px=1./vec2(textureSize(tex,0));
+  float edge=min(min(q.x,1.-q.x)/px.x,min(q.y,1.-q.y)/px.y);
+  float border=uBorder.x>0.?smoothstep(0.,uBorder.x,edge):1.;
+  float tail=1.-uOptic.w*smoothstep(.60,1.,t);
+  float density=age<.5?1.:uVolume.y*tail;
+  float subject=sat(source.a)*density*border;
+  vec3 color=pow(max(source.rgb,vec3(0.)),vec3(.52))*uOptic.z;
+  color=clamp(color+uBorder.y*(1.-clamp(color,0.,1.)),0.,1.);
+  float context=uVolume.z*border*(age<.5?3.0:tail*(.25+.75*pow(1.-t,3.)));
+  float frameLine=(1.-smoothstep(.8,2.6,edge))*uVolume.w;
+  float marks=mod(age,4.)<.5?1.:0.;
+  float gridAlpha=frameLine*(.09+.46*marks);
+  // Subtle pale contour follows subject alpha, not a fabricated body outline.
+  float nearAlpha=max(texture(tex,clamp(q+px*vec2(2.,0.),0.,1.)).a,
+                      texture(tex,clamp(q-px*vec2(0.,2.),0.,1.)).a);
+  float glow=max(0.,nearAlpha-source.a)*uOptic.y*density*border;
+  vec4 layer=vec4(source.rgb*.65*context,context);
+  layer=over(vec4(vec3(.35,.66,.85)*gridAlpha,gridAlpha),layer);
+  layer=over(vec4(vec3(.22,.62,.83)*glow,glow),layer);
+  return over(vec4(color*subject,subject),layer);
+}
+void main(){
+  vec2 uv=vUV.st;
+  vec4 r=vec4(vec3(.006,.012,.017)+wire(uv),1.);
+'''
+    body+=f'#if TD_NUM_2D_INPUTS >= {required}\n'
+    if previous:
+        body+='  r=texture(sTD2DInputs[0],uv);\n'
+    for idx,age in enumerate(ages,begin):
+        body+=f'  if({age}.<=uVolume.x) r=over(sliceImage(sTD2DInputs[{idx}],uv,{age}.),r);\n'
+    body+='#endif\n  fragColor=TDOutputSwizzle(vec4(clamp(r.rgb,0.,1.),1.));\n}'
+    return body
+
+def add_time_volume(root,movie,c):
+    page=root.appendCustomPage('Time Volume')
+    intpar(page,'Volumeslices','Photographic history slices',c['volume_slices'],1,24)
+    intpar(page,'Volumestride','Time step (cache frames)',c['volume_stride'],1,4)
+    floatpar(page,'Volumex','Depth axis X',c['volume_x'],-.65,.65)
+    floatpar(page,'Volumey','Depth axis Y',c['volume_y'],-.65,.65)
+    floatpar(page,'Volumescale','Plane size',c['volume_scale'],.30,1.)
+    floatpar(page,'Volumedepth','Perspective recession',c['volume_depth'],0.,.65)
+    floatpar(page,'Volumetilt','Plane perspective tilt',c['volume_tilt'],-.60,.60)
+    floatpar(page,'Volumeopacity','Historical exposure',c['volume_opacity'],.03,1.)
+    floatpar(page,'Volumecontext','Camera context / glass planes',c['volume_context'],0.,.20)
+    floatpar(page,'Volumegrid','Time-plane wireframe',c['volume_grid'],0.,1.)
+    floatpar(page,'Volumeglow','Photographic contour light',c['volume_glow'],0.,1.)
+    floatpar(page,'Volumeexposure','Source color exposure',c['volume_exposure'],.50,2.)
+    floatpar(page,'Volumetail','Oldest slice taper',c['volume_tail'],0.,1.)
+    floatpar(page,'Volumeedge','Source edge feather (px)',c['volume_edge'],0.,150.)
+    floatpar(page,'Volumeshadow','Shadow lift',c['volume_shadow'],0.,.50)
+    raw=shader(root,glslTOP,'volume_matte',VOLUME_MATTE,-750,-1300,'uKey',
+               ['parent().par.Matte','parent().par.Key','parent().par.Feather',0.],
+               extra=('uTint',[0.,0.,0.,0.]))
+    connect(movie,raw)
+    history=make(root,cacheTOP,'volume_history',-430,-1300)
+    connect(raw,history)
+    for param,value in [('cachesize',97),('step',1),('alwayscook',1),('outputindex',0),('interp',0)]:
+        setpar(history,param,value)
+    setpar(history,'active',expr='not parent().par.Freeze.eval()')
+    taps={0:history}
+    for age in range(1,25):
+        tap=make(root,cacheselectTOP,'volume_age_%02d'%age,-180+(age//9)*170,-1450-(age%9)*100)
+        setpar(tap,'cachetop',history.name)
+        setpar(tap,'index',expr=f'-{age} * int(parent().par.Volumestride.eval())')
+        taps[age]=tap
+    pose=('uPose',['parent().par.Volumex','parent().par.Volumey','parent().par.Volumescale','parent().par.Volumedepth'])
+    optic=('uOptic',['parent().par.Volumetilt','parent().par.Volumeglow','parent().par.Volumeexposure','parent().par.Volumetail'])
+    border=('uBorder',['parent().par.Volumeedge','parent().par.Volumeshadow',0.,0.])
+    previous=None
+    for stage,ages in enumerate([list(range(24,18,-1)),list(range(18,12,-1)),list(range(12,6,-1)),list(range(6,-1,-1))]):
+        node=shader(root,glslmultiTOP,f'volume_pass_{stage+1}',volume_shader(ages,previous is not None),
+                    480+stage*240,-1460,'uVolume',
+                    ['parent().par.Volumeslices','parent().par.Volumeopacity','parent().par.Volumecontext','parent().par.Volumegrid'],
+                    extra=pose,more=(optic,border))
+        ordered=[previous if previous is not None else history]+[taps[a] for a in ages]
+        for tap in ordered: connect(tap,node)
+        if list(node.inputs)!=ordered:
+            raise RuntimeError(f'{node.path}: photographic slice input order wrong')
+        previous=node
+    out=make(root,nullTOP,'OUT_TIME_VOLUME',1500,-1460)
+    connect(previous,out)
+    out.viewer=True
+    return out
+
+
+def build(target=None):
+    if target is None:
+        target=op('/project1') or op('/')
     root=target.create(baseCOMP,'ECHOFORM')
     root.nodeX=0; root.nodeY=0
     # New component: never delete existing projects. Run from a fresh project if desired.
@@ -296,11 +433,12 @@ def build():
             out=make(root,nullTOP,outname,460,y)
             connect(stage,out)
             out.viewer=True
+        add_time_volume(root,movie,c)
         info=make(root,textDAT,'START_HERE',-1000,410)
-        info.text='ECHOFORM\nEdit parameters on parent COMP. Blank Video File plays embedded overhead bike sample. Choose a local video to replace it. Matte 4 = dark subject. Axis 1 = vertical. Reset history when changing clips. For still: Freeze History, save OUT_SCULPTURE. For video: export OUT_TRAIL. OUT_SCENE_TRAIL and OUT_SCENE_SCULPTURE composite the same temporal layers behind the current subject over the real scene. Palette page controls adaptive or custom spectrum, contrast, edge feather and tail taper. See supplied README.'
+        info.text='ECHOFORM\nEdit parameters on parent COMP. Blank Video File plays embedded overhead bike sample. Choose a local video to replace it. Matte 4 = dark subject. Axis 1 = vertical. Reset history when changing clips. For still: Freeze History, save OUT_SCULPTURE. For video: export OUT_TRAIL. OUT_SCENE_TRAIL and OUT_SCENE_SCULPTURE composite the same temporal layers behind the current subject over the real scene. Palette page controls adaptive or custom spectrum, contrast, edge feather and tail taper. OUT_TIME_VOLUME: dense photographic time planes and perspective, Time Volume parameters. Reset both history nodes on clip changes. See supplied README.'
         # Record useful pointers, not a claim that GPU shaders compiled.
         print('ECHOFORM graph built at',root.path)
-        print('Verify all four output viewers, run 97 frames to fill the cache, then Save As a new .toe.')
+        print('Verify all five output viewers, run 97 frames to fill the cache, then Save As a new .toe.')
         return root
     except Exception:
         # Only delete our freshly created, incomplete component; do not touch an existing project.

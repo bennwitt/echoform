@@ -81,4 +81,19 @@ for node,out in [('scene_trail','OUT_SCENE_TRAIL'),('scene_sculpture','OUT_SCENE
     assert 'mix(r.rgb,source.rgb,clamp(foreground,0.,1.))' in source
     assert first.children[out].inputs[0] == stage
 assert (b.CFG['layers']*b.CFG['stride'])<=96
-print('Graph smoke test PASS; 2 components, 4 output branches: nine ordered taps plus original video each, bounded indices. TD runtime not tested.')
+assert first.children['volume_history'].inputs == [first.children['volume_matte']]
+assert first.children['volume_history'].par.cachesize.val == 97
+assert 'rgb=a>1e-5?rgb/a' in first.children['volume_matte_pixel'].text
+previous=None
+for stage,ages in enumerate([list(range(24,18,-1)),list(range(18,12,-1)),list(range(12,6,-1)),list(range(6,-1,-1))]):
+    node=first.children[f'volume_pass_{stage+1}']
+    names=[previous.name if previous is not None else "volume_history"]+[f'volume_age_{age:02d}' if age else 'volume_history' for age in ages]
+    assert [x.name for x in node.inputs]==names
+    assert len(node.inputs)<=8
+    assert 'unprojectPlane' in first.children[node.name+'_pixel'].text
+    previous=node
+assert first.children['OUT_TIME_VOLUME'].inputs == [previous]
+for age in range(1,25):
+    assert first.children[f'volume_age_{age:02d}'].par.index.expr == f'-{age} * int(parent().par.Volumestride.eval())'
+assert b.CFG['volume_slices']*b.CFG['volume_stride'] <= 96
+print('Graph smoke test PASS; 2 components, 5 output branches: four original render pipelines and 24 photographic time slices in bounded passes. TD runtime not tested.')
