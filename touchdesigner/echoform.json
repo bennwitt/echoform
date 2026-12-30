@@ -1,0 +1,15 @@
+{
+  "preview_width": 960,
+  "preview_height": 540,
+  "matte_mode": 2,
+  "key": 0.06,
+  "feather": 0.1,
+  "layers": 8,
+  "stride": 6,
+  "trail_decay": 0.77,
+  "trail_blur_px": 16,
+  "trail_offset": 0,
+  "sculpture_opacity": 0.93,
+  "sculpture_spacing": 0.045,
+  "sculpture_blur_px": 2
+}
