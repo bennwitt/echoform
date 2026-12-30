@@ -17,5 +17,15 @@
     0.94,
     1.0
   ],
-  "axis": 1
+  "axis": 1,
+  "scene_mix": 0.88,
+  "scene_brightness": 1.0,
+  "palette_mode": 0,
+  "palette_hue": 0.82,
+  "palette_spread": 0.9,
+  "palette_saturation": 0.94,
+  "palette_contrast": 0.62,
+  "palette_mix": 0.94,
+  "edge_feather_px": 60.0,
+  "tail_taper": 0.48
 }

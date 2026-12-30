@@ -42,6 +42,7 @@ assert first is not second and first.name != second.name
 assert first.children['history'].par.cachesize.val == 97
 assert first.embedded['overhead-bike.mp4'] == (b.BASE.parent/'samples'/'overhead-bike.mp4').read_bytes()
 assert 'vfs:' in first.children['movie_input'].par.file.expr
+assert 'not parent().par.Freeze.eval()' in first.children['movie_input'].par.play.expr
 assert 'demo_walk' not in first.children and 'choose_source' not in first.children
 assert first.children['history'].inputs[0] == first.children['movie_matte']
 assert first.children['movie_matte'].inputs[0] == first.children['movie_input']
@@ -50,17 +51,33 @@ assert '1.-smoothstep' in first.children['movie_matte_pixel'].text
 assert first.children['movie_matte'].par.vec1name.val == 'uTint'
 assert first.children['time_sculpture'].par.vec1name.val == 'uAxis'
 assert b.CFG['matte_mode']==4
-assert [n.name for n in first.children['diffusion_trail'].inputs] == ['history']+[f'age_{i:02d}' for i in range(1,9)]
-assert [n.name for n in first.children['time_sculpture'].inputs] == ['history']+[f'age_{i:02d}' for i in range(1,9)]
+assert [n.name for n in first.children['diffusion_trail'].inputs] == ['history']+[f'age_{i:02d}' for i in range(1,9)]+['movie_input']
+assert [n.name for n in first.children['time_sculpture'].inputs] == ['history']+[f'age_{i:02d}' for i in range(1,9)]+['movie_input']
 for i in range(1,9):
     assert first.children[f'age_{i:02d}'].par.index.expr == f'-{i} * int(parent().par.Stride.eval())'
 for stage,shader in [('diffusion_trail','diffusion_trail_pixel'),('time_sculpture','time_sculpture_pixel')]:
     assert first.children[stage].par.pixeldat.val == shader
     text=first.children[shader].text
-    assert 'TD_NUM_2D_INPUTS >= 9' in text
+    assert 'TD_NUM_2D_INPUTS >= 10' in text
+    assert 'historySample' in text and 'smoothstep(0.,uFinish.z,d)' in text
+    assert 'palette(' in text and 'rgb2hsv' in text
+    assert first.children[stage].par.vec2name.val == 'uPalette'
+    assert first.children[stage].par.vec3name.val == 'uFinish'
     for i in range(9): assert f'sTD2DInputs[{i}]' in text
     assert text.index('sTD2DInputs[8]') < text.index('sTD2DInputs[0]')
 assert first.children['OUT_TRAIL'].inputs[0] == first.children['diffusion_trail']
 assert first.children['OUT_SCULPTURE'].inputs[0] == first.children['time_sculpture']
+for node,out in [('scene_trail','OUT_SCENE_TRAIL'),('scene_sculpture','OUT_SCENE_SCULPTURE')]:
+    stage=first.children[node]
+    assert [n.name for n in stage.inputs] == ['history']+[f'age_{i:02d}' for i in range(1,9)]+['movie_input']
+    assert stage.par.vec2name.val == 'uScene'
+    assert stage.par.vec3name.val == 'uPalette'
+    assert stage.par.vec4name.val == 'uFinish'
+    source=first.children[node+'_pixel'].text
+    assert 'TD_NUM_2D_INPUTS >= 10' in source
+    assert 'sTD2DInputs[9]' in source
+    assert source.count('clamp(uScene.x,0.,1.)') == 8
+    assert 'mix(r.rgb,source.rgb,clamp(foreground,0.,1.))' in source
+    assert first.children[out].inputs[0] == stage
 assert (b.CFG['layers']*b.CFG['stride'])<=96
-print('Graph smoke test PASS; 2 components, 2 output branches, nine ordered taps each, bounded indices. TD runtime not tested.')
+print('Graph smoke test PASS; 2 components, 4 output branches: nine ordered taps plus original video each, bounded indices. TD runtime not tested.')

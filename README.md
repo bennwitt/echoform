@@ -12,13 +12,13 @@
 ![GLSL](https://img.shields.io/badge/GLSL-GPU_rendering-5586a4?style=flat-square)
 ![Local first](https://img.shields.io/badge/local_first-no_cloud_required-74c69d?style=flat-square)
 
-[**See the effects**](#two-ways-to-see-time) · [**Get started**](#get-running) · [**Inside the engine**](#architecture) · [**Sound as a material**](#sound-as-a-material) · [**Roadmap**](#the-road-ahead)
+[**See the effects**](#two-ways-to-see-time) · [**Scene composites**](#in-the-original-scene) · [**Get started**](#get-running) · [**Inside the engine**](#architecture) · [**Sound as a material**](#sound-as-a-material) · [**Roadmap**](#the-road-ahead)
 
 </div>
 
 ![Native ECHOFORM sculpture: mountain bike and rider stretched into layered temporal silhouettes](previews/bike_sculpture.png)
 
-*Over the Lens — native TouchDesigner output. Benn Witt jumps over a fixed camera on his mountain bike. The bright form is the current moment; the cooler silhouettes are earlier moments, not AI-generated duplicates.*
+*Over the Lens — native TouchDesigner output. Benn Witt jumps over a fixed camera on his mountain bike. The bright form is the current moment; the rainbow silhouettes are earlier moments, not AI-generated duplicates.*
 
 ---
 
@@ -48,6 +48,15 @@ The aim is not to produce a literal four-dimensional reconstruction. It is to ma
 
 Both examples were rendered natively on an Apple Silicon Mac with TouchDesigner 2025.33550 on December 30, 2026.
 
+### In the original scene
+
+| **03 / Photographic trail** | **04 / Photographic sculpture** |
+| --- | --- |
+| ![Original rider and clouds with fading echoes](previews/scene_trail.png) | ![Original rider and clouds with layered blue and amber time slices](previews/scene_sculpture.png) |
+| `OUT_SCENE_TRAIL` | `OUT_SCENE_SCULPTURE` |
+
+The original video becomes the full-resolution canvas at the preview size. Eight past moments are composited into that same camera frame, then the current subject is restored from the original un-tinted pixels using the current matte. The result retains the clouds and the real rider rather than replacing the scene with a black backdrop. **Scene → Historical echo intensity** controls how far into the effect you go; zero with background brightness 1 reproduces the original frame. Background brightness provides optional contrast. The first two silhouette-only outputs remain available. All four share a single history cache.
+
 ### Over the Lens / The first real-media study
 
 ![Source still of Benn jumping his mountain bike above a fixed camera](previews/sample_overhead.png)
@@ -73,12 +82,12 @@ Both examples were rendered natively on an Apple Silicon Mac with TouchDesigner 
 1. Install [TouchDesigner](https://derivative.ca/download) for macOS or Windows. Tested: macOS build **2025.33550** on Apple Silicon. The free personal/noncommercial edition supports the 540×960 portrait demo.
 2. Download [`ECHOFORM.toe`](projects/ECHOFORM.toe) and open it.
 3. Enter the `ECHOFORM` component in `/project1`. The embedded bike clip is selected automatically when **Video File** is blank.
-4. Play the timeline and allow at least 97 cook frames to warm the cache. Inspect `OUT_TRAIL` and `OUT_SCULPTURE`.
+4. Play the timeline and allow at least 97 cook frames to warm the cache. Inspect `OUT_TRAIL`, `OUT_SCULPTURE`, `OUT_SCENE_TRAIL` and `OUT_SCENE_SCULPTURE`.
 5. Save a copy before experimenting with your own footage.
 
 ### Option B / Use ECHOFORM as a component
 
-[`ECHOFORM.tox`](projects/ECHOFORM.tox) is a reusable native component. Drop it into a TouchDesigner network and explore its **Echoform**, **Trail** and **Sculpture** custom parameter pages. Component import and saved-project reopen still need their separate acceptance tests.
+[`ECHOFORM.tox`](projects/ECHOFORM.tox) is a reusable native component. Drop it into a TouchDesigner network and explore its **Echoform**, **Trail**, **Sculpture**, **Scene** and **Palette** custom parameter pages. Component import and saved-project reopen still need their separate acceptance tests.
 
 ### Option C / Build the graph from source
 
@@ -99,7 +108,7 @@ For setup, warm-up, matte details, export and troubleshooting, use the [full sta
 
 ## The artist's controls
 
-The two renderers share a single rolling history. A small set of controls produces a surprisingly broad visual vocabulary.
+The four renderers share a single rolling history. A small set of controls produces a surprisingly broad visual vocabulary.
 
 | Parameter | Default | Creative intent |
 | --- | ---: | --- |
@@ -111,15 +120,37 @@ The two renderers share a single rolling history. A small set of controls produc
 | Temporal axis | 1 | 0 horizontal, 1 vertical |
 | Layers | 8 | Number of historical echoes, plus the current image |
 | Stride | 4 | Frames between sampled moments in the cache |
-| Freeze History | Off | Hold a moment for sculpture and exploration |
+| Freeze History | Off | Pause both history capture and the original movie for a coherent still |
 | Trail Fade | 0.77 | Exponential opacity falloff by age |
 | Trail Blur | 16 px | Maximum diffusion radius of the oldest echo |
 | Trail Drift | 0 | Spatial drift separate from the subject's actual motion |
 | Sculpture Opacity | 0.93 | Longer-lived layered exposures |
 | Sculpture Spacing | 0.025 | Displacement per layer as a fraction of the selected image axis |
 | Sculpture Softness | 2 px | Subtle softening of the oldest layers |
+| Historical echo intensity | 0.88 | Scene composites only; 0 removes all echoes |
+| Original background brightness | 1.0 | Scene composites only; decrease for contrast |
+| Palette mode | 0 | 0 adaptive psychedelic, 1 manual spectrum, 2 complementary, 3 monochrome |
+| Base hue / rotation | 0.82 | Rotate the color wheel (0–1 turn) |
+| Spectrum hue travel | 0.90 | Hue distance between newest and oldest visible echo, up to two turns |
+| Color saturation | 0.94 | From grayscale to vivid pigments |
+| Contrast against canvas | 0.62 | Adjust value relative to underlying canvas luminance |
+| Spectrum color mix | 0.94 | Blend the calculated colors with the underlying historical subject color |
+| Source frame edge feather | 60 px | Fade boundary pixels in their original coordinates before displacement |
+| Oldest echo taper | 0.48 | Additional gradual opacity falloff near the end of the history |
 
 These are the current configuration defaults, not presets derived from any particular commercial visual or musical work.
+
+### Palette / chromatic time
+
+The default adaptive spectrum samples four broad color regions of the original video, converts their average to HSV, and uses the complementary hue when the sampled saturation exceeds 0.15. Near-neutral footage falls back to the artist's base hue rather than following arbitrary hue noise. Rotate that base, distribute historical age over an adjustable hue travel, choose saturation, and tune value against the canvas luminance. Manual spectrum uses only the chosen base hue; complementary alternates opposite hues; monochrome keeps one hue. The calculation is intentionally lightweight, not a global color-clustering or grading algorithm.
+
+### Edge-aware temporal memory
+
+| Hard source crop (feather = 0) | Dissolving boundary (feather = 60 px) |
+| --- | --- |
+| ![Displaced straight cutoffs in history after subject leaves frame](previews/edge_hard.png) | ![Same frozen moment with smoothly feathered history](previews/edge_feathered.png) |
+
+These two native renders use the **same frozen history and frame**. Temporal displacement moves historical edges into the image, so a hard crop becomes an obviously rectangular slice. ECHOFORM now multiplies historical premultiplied RGB and alpha by a smooth distance-to-source-border taper *before* blur and displacement. The current photographic foreground stays untouched. Choose a larger feather if the cutoff is still visible or reduce it for sharply defined geometry. Increase Stride, Trail Fade or Sculpture Opacity, or reduce Oldest Echo Taper, to extend apparent persistence within the cache. It cannot recover parts of a rider that were never recorded outside the camera frame.
 
 ### Three starting studies
 
@@ -147,6 +178,14 @@ flowchart LR
     T --> G["GLSL sculpture: spacing, opacity, softness"]
     F --> O1["OUT_TRAIL"]
     G --> O2["OUT_SCULPTURE"]
+    T --> P["Scene trail GLSL"]
+    T --> Q["Scene sculpture GLSL"]
+    V --> P
+    V --> Q
+    V --> F
+    V --> G
+    P --> O3["OUT_SCENE_TRAIL"]
+    Q --> O4["OUT_SCENE_SCULPTURE"]
 ```
 
 | Layer | Responsibility | Implementation |
@@ -154,11 +193,11 @@ flowchart LR
 | Source | Embedded sample or local image/video frames | Movie File In TOP + virtual filesystem |
 | Subject matte | Preserve transparent edges and isolate the intended subject where a matte exists | GLSL, straight/premultiplied alpha or luma heuristic |
 | Time | Store recent frames and sample known ages | Cache TOP, Cache Select TOP |
-| Composition | Blend history oldest to newest with different spatial/opacity transforms | Two GLSL Multi TOPs |
+| Composition | Blend history oldest to newest with different spatial/opacity transforms | Four GLSL Multi TOPs |
 | Output | Stable endpoints for preview or downstream operators | Null TOPs |
 | Artist controls | Expose a reproducible, editable parameter surface | Python bootstrap, custom COMP parameters, JSON |
 
-**Shared history, separate render intent.** Both branches consume the same age-ordered taps, so the temporal relationship is explicit. The oldest layers are drawn first, followed by the newest subject, which is composited last. Working with premultiplied RGB and alpha reduces dark-edge artifacts during diffusion.
+**Shared history, separate render intent.** All four branches consume the same age-ordered taps and original movie texture, so the temporal relationship is explicit. The oldest layers are drawn first, followed by the newest subject, which is composited last. The unmodified Movie File In texture is the tenth input in every renderer, providing the adaptive palette reference. For the scene branches it also provides the photographic canvas, and the foreground mask restores the original current subject on top. Working with premultiplied RGB and alpha reduces dark-edge artifacts during diffusion.
 
 ### Sampling time
 
@@ -276,8 +315,10 @@ This proposed boundary keeps the native project usable without any model install
 | Check | Result |
 | --- | --- |
 | Python bootstrap entry point | Passed native execution in TouchDesigner 2025.33550 on Apple Silicon macOS |
-| Graph integrity | Both renderers have nine ordered temporal inputs; no reported node errors |
-| Native render | Both real-media modes visually inspected and exported at 540×960; no node errors reported |
+| Graph integrity | All four renderers have nine ordered temporal inputs plus the live original texture; no reported node errors |
+| Native render | Four real-media modes visually inspected and exported at 540×960; no node errors reported |
+| Scene bypass | Zero historical echo intensity and brightness 1 produced a pixel-identical original frame in the first scene edition |
+| Edge feather | Native same-frame comparison at 0 and 60 pixels, visibly dissolving crop edges |
 | Serialization | `.toe` and `.tox` successfully saved |
 | Regression smoke test | Passed with an API double outside TouchDesigner |
 | Portable reopen/import | Not yet tested |
@@ -291,9 +332,9 @@ cd touchdesigner
 python3 test_graph.py
 ```
 
-It validates two branches, chronological sampling, bounded cache indices, and non-destructive repeated bootstrap behavior. It does **not** execute GLSL or the native TouchDesigner engine.
+It validates four branches, chronological sampling, bounded cache indices, and non-destructive repeated bootstrap behavior. It does **not** execute GLSL or the native TouchDesigner engine.
 
-The README's two effect renders are **actual native output**; the source still shows the original camera viewpoint.
+The README's four effect renders are **actual native output**; the source still shows the original camera viewpoint.
 
 ### Repository layout
 
@@ -314,6 +355,10 @@ echoform/
 └── previews/
     ├── bike_trail.png
     ├── bike_sculpture.png
+    ├── scene_trail.png
+    ├── scene_sculpture.png
+    ├── edge_hard.png
+    ├── edge_feathered.png
     └── sample_overhead.png
 ```
 
@@ -323,7 +368,7 @@ The goal is a studio-quality creative workflow built incrementally, with visible
 
 | Stage | Direction | Evidence of success |
 | --- | --- | --- |
-| **01 / Temporal core** | Shared cache, two modes, real bike sample, native exports | **Working prototype**, native PNGs and serialized components |
+| **01 / Temporal core** | Shared cache, four modes, real bike sample, native exports | **Working prototype**, native PNGs and serialized components |
 | **02 / Real media** | Extend real-media ingest: alpha masks, scene-cut reset, correct premultiplication | Golden alpha test clips, no stale ghosts at cuts, consistent preview |
 | **03 / Sound layer** | Local audio inputs, band analysis, envelope smoothing, mapping UI | Synthetic tones/transients and silence select bounded expected controls; bypass works |
 | **04 / Creative instrument** | Saved looks, spectral palettes, editable transfer curves, crop/layout, artist-controlled time mapping | A set of reproducible studies with clear parameter presets |
