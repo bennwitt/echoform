@@ -46,7 +46,8 @@ assert 'not parent().par.Freeze.eval()' in first.children['movie_input'].par.pla
 assert 'demo_walk' not in first.children and 'choose_source' not in first.children
 assert first.children['history'].inputs[0] == first.children['movie_matte']
 assert first.children['movie_matte'].inputs[0] == first.children['movie_input']
-assert first.children['movie_input'].par.resolutionw.val == first.children['movie_input'].par.resolutionh.val == 960
+assert first.children['movie_input'].par.outputresolution.val == 'limit'
+assert first.children['movie_input'].par.resolutionw.val == first.children['movie_input'].par.resolutionh.val == b.CFG['preview_max_dimension'] == 1280
 assert '1.-smoothstep' in first.children['movie_matte_pixel'].text
 assert first.children['movie_matte'].par.vec1name.val == 'uTint'
 assert first.children['time_sculpture'].par.vec1name.val == 'uAxis'

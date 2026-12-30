@@ -7,7 +7,7 @@
 1. Install [TouchDesigner](https://derivative.ca/download) and activate the appropriate license. Tested on macOS Apple Silicon, build 2025.33550.
 2. Open [ECHOFORM.toe](../projects/ECHOFORM.toe) or import [ECHOFORM.tox](../projects/ECHOFORM.tox) into a project.
 3. Enter the ECHOFORM Base COMP and play the timeline. Allow at least 97 cook frames for the cache to fill. Inspect all four outputs: `OUT_TRAIL`, `OUT_SCULPTURE`, `OUT_SCENE_TRAIL`, `OUT_SCENE_SCULPTURE`.
-4. The blank **Video File (blank = sample)** field plays the embedded [Over the Lens](../samples/overhead-bike.mp4) sample, Benn Witt jumping a fixed camera on his mountain bike. The native sample renders at 540×960.
+4. The blank **Video File (blank = sample)** field plays the embedded [Over the Lens](../samples/overhead-bike.mp4) sample, Benn Witt jumping a fixed camera on his mountain bike. The updated project is configured to render the portrait sample at 720×1280; the published showcase remains 540×960.
 5. Save a separate project copy before experimenting. The original published sample is not modified.
 
 ## Replace the sample
@@ -26,7 +26,7 @@ Choose a matte appropriate for the new footage:
 
 Adjust **Luma threshold**, **Luma softness**, and **Silhouette tint strength** / RGB. Set tint strength to zero to preserve source color. Select **Temporal axis** 0 horizontal or 1 vertical. Complex backgrounds require a separately prepared matte; no person segmentation is bundled. An aligned RGBA PNG sequence is a reliable interchange format for a future local segmentation worker. Verify that the codec actually retains alpha.
 
-The input is constrained to a 960-pixel maximum dimension while preserving aspect ratio. After changing the file or matte, switch Freeze History off, pulse Reset on the history Cache TOP, and play forward to warm the buffer. Reset at discontinuities or loops to avoid old frames contaminating a new scene. The rolling cache is not saved through reopen.
+The input is constrained to a 1280×1280 bounding box while preserving aspect ratio. Smaller clips remain at native size; larger supported clips are scaled down, not stretched or cropped. For an already-open older project, select `movie_input`, open its Common page, set Output Resolution to Limit Resolution and both dimensions to 1280. After changing the file or matte, switch Freeze History off, pulse Reset on the history Cache TOP, and play forward to warm the buffer. Reset at discontinuities or loops to avoid old frames contaminating a new scene. The rolling cache is not saved through reopen.
 
 ## Four looks, one temporal history
 
@@ -45,7 +45,7 @@ embedded sample / chosen movie
                       -> scene_sculpture + original -> OUT_SCENE_SCULPTURE
 ```
 
-All four renderers share nine ordered inputs plus the original movie for palette sampling and scene composites, oldest blended first, current subject last. Premultiplied edge filtering reduces dark fringes. At 540×960, the raw RGBA8 cache estimate is ~192 MiB; GPU allocations differ.
+All four renderers share nine ordered inputs plus the original movie for palette sampling and scene composites, oldest blended first, current subject last. Premultiplied edge filtering reduces dark fringes. At 720×1280, the raw RGBA8 cache estimate is ~341 MiB; square 1280×1280 is ~606 MiB. GPU allocations differ.
 
 ## Psychedelic spectrum and edge continuity
 

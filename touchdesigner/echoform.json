@@ -10,7 +10,7 @@
   "sculpture_opacity": 0.93,
   "sculpture_spacing": 0.025,
   "sculpture_blur_px": 2,
-  "preview_max_dimension": 960,
+  "preview_max_dimension": 1280,
   "tint_strength": 0.93,
   "tint_rgb": [
     0.85,

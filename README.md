@@ -98,7 +98,7 @@ The original video becomes the full-resolution canvas at the preview size. Eight
 
 ### Option A / Open the project
 
-1. Install [TouchDesigner](https://derivative.ca/download) for macOS or Windows. Tested: macOS build **2025.33550** on Apple Silicon. The free personal/noncommercial edition supports the 540×960 portrait demo.
+1. Install [TouchDesigner](https://derivative.ca/download) for macOS or Windows. Tested: macOS build **2025.33550** on Apple Silicon. The free personal/noncommercial edition supports a maximum of 1280×1280; ECHOFORM automatically limits the input to that bounding box without enlarging smaller clips.
 2. Download [`ECHOFORM.toe`](projects/ECHOFORM.toe) and open it.
 3. Enter the `ECHOFORM` component in `/project1`. The embedded bike clip is selected automatically when **Video File** is blank.
 4. Play the timeline and allow at least 97 cook frames to warm the cache. Inspect `OUT_TRAIL`, `OUT_SCULPTURE`, `OUT_SCENE_TRAIL` and `OUT_SCENE_SCULPTURE`.
@@ -231,7 +231,7 @@ trail weight(k) = fade ^ k
 
 With eight historical layers and stride four, the nominal history visible in the render spans approximately **0.53 seconds**. A 97-frame cache supports up to a 96-frame delay. Source frame rate and actual cook rate can differ, so duplicate or skipped source frames are possible. Reproducible offline source-time indexing is a separate engineering goal.
 
-At the demo 540×960 resolution, a 97-texture RGBA8 cache is roughly 192 MiB of raw pixel storage before additional GPU resources. This is a sizing estimate, **not benchmarked memory usage**.
+At the published showcase resolution of 540×960, a 97-texture RGBA8 cache is roughly 192 MiB of raw pixel storage before additional GPU resources. At the new default portrait resolution of 720×1280, it is roughly 341 MiB; a full 1280×1280 square is roughly 606 MiB. This is a sizing estimate, **not benchmarked memory usage**.
 
 ### Native project graph vs source control
 
@@ -301,7 +301,7 @@ Each source gets an explicit route, depth, attack/release and bypass. Continuous
 
 ## Bring your own footage
 
-1. Choose a local clip in the component's **Video File (blank = sample)** parameter. Clear it to return to the embedded sample.
+1. Choose a local clip in the component's **Video File (blank = sample)** parameter. Clear it to return to the embedded sample. The Movie File In TOP uses Limit Resolution with a 1280×1280 bounding box, preserving aspect ratio and never enlarging smaller clips. A 16:9 4K source becomes 1280×720; 9:16 becomes 720×1280. The original source is unchanged. The published showcase files remain at their original 540×960 render resolution.
 2. Choose an appropriate matte:
    - **0:** straight-alpha RGBA.
    - **1:** premultiplied RGBA.
