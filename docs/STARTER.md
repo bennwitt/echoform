@@ -1,66 +1,65 @@
-# ECHOFORM — TouchDesigner starter / v0.1
+# ECHOFORM — TouchDesigner starter
 
-**固定視点 / Fixed-view temporal sculpture.** An editable GPU node network for two creative 4-D (space + time) effects. Not 3-D reconstruction, orbiting, or camera-motion compensation.
+**固定視点 / Fixed-view temporal sculpture.** An editable GPU node network for creative space-time effects. Not literal 4D reconstruction, orbiting, or camera stabilization.
 
-## Get running
-1. Install TouchDesigner 2025.33550 or later for macOS from https://derivative.ca/download. Free noncommercial is sufficient for this 960×540 default (limited to 1280×1280). Activate your free key.
-2. Unzip this package to a local folder. Keep `bootstrap.py` and `echoform.json` together. Open TouchDesigner and start a new empty/default project.
-3. Open Dialogs > Textport and DATs > Textport. Paste the following one-line Python command, replacing the folder path with the actual location of the extracted script:
+## Start with Over the Lens
 
-   ```python
-   p='/path/to/echoform/touchdesigner/bootstrap.py'; exec(compile(open(p, encoding='utf-8').read(),p,'exec'),dict(globals(),__file__=p,__name__='__main__'))
-   ```
+1. Install [TouchDesigner](https://derivative.ca/download) and activate the appropriate license. Tested on macOS Apple Silicon, build 2025.33550.
+2. Open [ECHOFORM.toe](../projects/ECHOFORM.toe) or import [ECHOFORM.tox](../projects/ECHOFORM.tox) into a project.
+3. Enter the ECHOFORM Base COMP and play the timeline. Allow at least 97 cook frames for the cache to fill. Inspect `OUT_TRAIL` and `OUT_SCULPTURE`.
+4. The blank **Video File (blank = sample)** field plays the embedded [Over the Lens](../samples/overhead-bike.mp4) sample, Benn Witt jumping a fixed camera on his mountain bike. The native sample renders at 540×960.
+5. Save a separate project copy before experimenting. The original published sample is not modified.
 
-   Use a plain path without a trailing backslash. This builds an `ECHOFORM` Base COMP under `/project1` (or the root if absent); repeat runs create a new component, not overwrite old edits. Enter it to see the editable node graph.
-4. Verify the synthetic moving walker is visible in both OUT nodes. Allow at least 97 TouchDesigner frames to populate the full cache; viewer(s) must be cooking. Play timeline. Save As... `Echoform.toe`. Use right-click Base COMP > Save Component for a reusable `.tox` if desired. A native .toe/.tox must be serialized by TouchDesigner; this starter includes the bootstrap source instead.
+## Replace the sample
 
-## Two modes
-- **OUT_TRAIL**: crisp current subject, previous positions progressively fade and soften into tinted temporal residue.
-- **OUT_SCULPTURE**: history is geometrically offset left or right in the fixed frame, sampled silhouettes rendered in sequence. Freeze History to capture a still; right-click output viewer and save image or use the project export options. This is a bounded temporal-window composition, not a whole-clip 3D volume.
+Select ECHOFORM and open the **Echoform** custom parameter page. In **Video File (blank = sample)** choose a local MP4/MOV or an image sequence supported by Movie File In TOP. Clear the field to return to Over the Lens. No rewiring, new source switch, cloud service or prerequisite AI model.
 
-## Using your footage
-Select the ECHOFORM component and edit custom pages **Echoform**, **Trail**, **Sculpture**, including Video File (local MP4/MOV or a numbered sequence supported by Movie File In TOP), Source=1 and Matte mode:
-- 0: existing straight-alpha RGBA (local foreground segmentation/transparent video).
-- 1: existing premultiplied RGBA.
-- 2: luma matte for a bright subject on a genuinely dark background. Key and Feather adjust threshold/softness. This is a heuristic, not AI person segmentation.
-- 3: pass-through full frame (opaque newest frame hides echoes; useful to check source).
+Choose a matte appropriate for the new footage:
 
-For normal backgrounds, prepare aligned RGBA frames with the original local ECHOFORM segmentation pipeline on Tawagoto (e.g., SAM-based tracked matte) and feed the result into the Mac. No model installation or cloud calls in this package; verify whether your particular codec retains alpha. A numbered PNG sequence is a reliable cross-host interchange format. **No AI subject detection is bundled.** Inputs are intentionally limited to 960×540 baseline while preserving aspect. Update `echoform.json` before bootstrapping to change preview caps (keep ≤1280 in free edition); change output resolution on source nodes later if desired.
+| Matte | Use |
+| --- | --- |
+| 0 | Straight-alpha RGBA, if a foreground alpha already exists |
+| 1 | Premultiplied RGBA |
+| 2 | Bright subject against a dark background |
+| 3 | Full-frame inspection; opaque frames hide echoes |
+| 4 | Dark subject against bright sky or background (default) |
 
-After changing video/matte/source, set Freeze off, pulse Reset on the history Cache TOP, play enough frames to fill sample offsets. Pause movie or enable Freeze History to hold an image; the cache does not preserve previous frames through .toe reopen. Reopening needs playback and warm-up. A loop or scene cut can retain history across the cut; reset history manually. For a point in a clip, scrub/seek before the desired window, play forward, freeze at endpoint. Stride is **TouchDesigner cache frames**, not guaranteed source frames. At 60Hz stride=6 means ~0.1 seconds between echoes (~0.8s through all 8); stride=12 gives ~1.6s if real-time and capture kept pace. Slower playback provides denser samples; if the source is 30fps at 60Hz, repeated frames are expected.
+Adjust **Luma threshold**, **Luma softness**, and **Silhouette tint strength** / RGB. Set tint strength to zero to preserve source color. Select **Temporal axis** 0 horizontal or 1 vertical. Complex backgrounds require a separately prepared matte; no person segmentation is bundled. An aligned RGBA PNG sequence is a reliable interchange format for a future local segmentation worker. Verify that the codec actually retains alpha.
 
-## Knobs
-- Layers: 1–8 historical echoes plus current; Stride: 1–12 cache frames.
-- Trail Fade: exponential decay per age; Blur: increased sampling radius for older echoes; Drift: deliberate horizontal offset separate from actual subject motion.
-- Sculpture Opacity: slower age falloff; Spacing: stronger horizontal displacement; Softness: modest oldest-layer blur for a ribbed/exposure effect.
-- Negative Spacing/Drift reverses direction. Large displacement clips subjects at frame edges by design. Keep camera fixed for clean silhouettes.
+The input is constrained to a 960-pixel maximum dimension while preserving aspect ratio. After changing the file or matte, switch Freeze History off, pulse Reset on the history Cache TOP, and play forward to warm the buffer. Reset at discontinuities or loops to avoid old frames contaminating a new scene. The rolling cache is not saved through reopen.
 
-## Dataflow
+## Two looks, one temporal history
+
+- **OUT_TRAIL**: historical positions fade and soften; the present remains sharp.
+- **OUT_SCULPTURE**: earlier silhouettes are spatially offset along the chosen axis. Freeze History to hold a composition, adjust parameters, and save a frame.
+
+Layers = 1–8 past echoes plus the current frame. Stride = 1–12 cache frames. Eight echoes at stride 4 and 60 Hz span approximately 0.53 seconds. Source frame rate may differ from cook rate; this is not guaranteed source-time indexing. Trail Fade, Blur and Drift control softness, falloff and offset. Sculpture Opacity, Spacing and Softness control stronger overlapping exposures. Negative spacing/drift reverses displacement; large offsets may clip.
+
 ```
-demo_walk ------                 choose_source -> history [97 GPU textures] -> age_00..08
-movie_input -> movie_matte / matte + premultiplication             |    |
-                                                    diffusion_trail    time_sculpture
-                                                           |             |
-                                                     OUT_TRAIL     OUT_SCULPTURE
+embedded sample / chosen movie
+    -> movie_input -> movie_matte -> history [97 GPU textures]
+        -> age_00..08 -> diffusion_trail -> OUT_TRAIL
+                      -> time_sculpture  -> OUT_SCULPTURE
 ```
-There is one shared GPU cache, two GLSL Multi TOPs and explicit ordered taps. Oldest samples composite first, newest subject last. Transparent-edge blur is premultiplied. Approximate raw cache at 960×540 RGBA8: 192 MiB, plus input/output textures and renderer overhead. Reduce source cap or cache size only if also maintaining the capture span (largest delay = 8 × Stride).
 
-## VERIFY on your Mac (TouchDesigner runtime required)
-This package was syntax-checked as Python and the synthetic reference composition was checked separately; the TD-specific API and shaders are grounded in the official documentation, but **The mock test did not run TouchDesigner; a separate native smoke test now passed on macOS (see root README).**. First-run acceptance:
-1. The bootstrap must build without an exception, and `diffusion_trail.inputs` and `time_sculpture.inputs` must each be exactly nine taps, age zero through eight.
-2. Inspect GLSL TOP middle-click info or Info DAT for shader compilation messages. If red: verify Pixel Shader points to *_pixel DAT, Vector 0 Name is `uLook` (or `uKey` / `uTime`), and all parameters exist; do not assume a checkerboard is a render.
-3. Moving demo must show a solid current figure and faded past images. Increase/decrease Fade/Blur/Spacing; confirm output changes. Freeze History stops capture, and changing sculpture spacing should still alter the frozen composition.
-4. Feed a real, transparent clip and verify alpha against the matte TOP (straight/premult as appropriate). Test a clip cut, reset, warm up, confirm no stale ghosts from the previous clip. Test actual export with the TouchDesigner Movie File Out TOP or Export Movie dialog; check saved files visually. The free tier limits output.
-5. Save as a new .toe; reopen; replay/warm up, repeat. No automatic media export, no automatic install or contact with external systems.
+Both renderers share nine ordered inputs, oldest blended first, current subject last. Premultiplied edge filtering reduces dark fringes. At 540×960, the raw RGBA8 cache estimate is ~192 MiB; GPU allocations differ.
 
-## Primary references
-- https://derivative.ca/UserGuide/Cache_TOP
-- https://derivative.ca/UserGuide/Cache_Select_TOP
-- https://derivative.ca/UserGuide/GLSL_Multi_TOP
-- https://docs.derivative.ca/Write_a_GLSL_TOP
-- https://derivative.ca/UserGuide/Connector_Class
-- https://docs.derivative.ca/Movie_File_In_TOP
-- https://docs.derivative.ca/Export_Movie_Dialog
+## Build from source
 
-## Current boundaries
-Prototype, not feature-complete product. Rolling cache is local to TD; macOS-native renderer does not need CUDA. Later: optional separate Linux Docker segmentation service, more samples/longer capture, clip-wide offline sculpture, per-channel color/rim/glow, reproducible source-time indexing and export presets. Original task requires fixed-view, not 3D orbit. The reference PNGs are separate CPU illustrative outputs, not screenshots or claims of TouchDesigner rendering.
+Clone the complete repository (including the sample). In a fresh TouchDesigner project open **Dialogs → Textport and DATs**, switch to Python and run:
+
+```python
+p='/path/to/echoform/touchdesigner/bootstrap.py'; exec(compile(open(p, encoding='utf-8').read(),p,'exec'),dict(globals(),__file__=p,__name__='__main__'))
+```
+
+Replace the placeholder path. Repeat builds create fresh components rather than overwriting an existing one. The bootstrap embeds the sample bytes and shader DATs; `echoform.json` sets defaults. To change default maximum resolution, update the JSON before rebuilding. Keep within the license limits.
+
+## Verify / make your own study
+
+- Native demo verified on macOS: both real-media output frames saved, no reported child operator errors, native project and reusable component serialized. See the [actual previews](../README.md#two-ways-to-see-time).
+- If the output is black, check the movie input and ensure it is playing during the jump; much of the opening shot is intentionally empty sky. Check the matte TOP's source and adjust the mode/threshold. If a shader reports an error, inspect its pixel DAT and uniform vector names.
+- Ensure both GLSL Multi TOPs have nine age-ordered inputs. Run `python3 touchdesigner/test_graph.py` from the repo root to check graph structure without TouchDesigner.
+- To capture a still, freeze the cache and use the output TOP's save image command. For motion, use Movie File Out TOP / Export Movie. Verify frame rate and actual exported frames. Video export and alternate alpha codecs still need separate acceptance tests.
+- Audio-reactive mapping, synchronized AV export, scene-cut detection, and local ML matte extraction are future work, not bundled functionality.
+
+See the [main README](../README.md) for architecture, creative controls, audio roadmap and known boundaries.

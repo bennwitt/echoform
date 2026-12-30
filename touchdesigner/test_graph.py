@@ -22,6 +22,10 @@ class Node:
         self.inputs=[]
         self.outputConnectors=[Connector(self)]
         self.par=Pars()
+        from types import SimpleNamespace
+        self.seq=SimpleNamespace(vec=SimpleNamespace(numBlocks=0))
+        self.embedded={}
+        self.vfs=SimpleNamespace(addByteArray=lambda data,name: self.embedded.__setitem__(name, data))
     def create(self,kind,name):
         nn=name
         i=1
@@ -32,10 +36,20 @@ class Node:
         self.parent.children.pop(self.name,None)
 world=Node('base','project1')
 b.op=lambda path:world
-for symbol in ('baseCOMP','glslTOP','glslmultiTOP','textDAT','moviefileinTOP','switchTOP','cacheTOP','cacheselectTOP','nullTOP'): setattr(b,symbol,symbol)
+for symbol in ('baseCOMP','glslTOP','glslmultiTOP','textDAT','moviefileinTOP','cacheTOP','cacheselectTOP','nullTOP'): setattr(b,symbol,symbol)
 first=b.build(); second=b.build()
 assert first is not second and first.name != second.name
 assert first.children['history'].par.cachesize.val == 97
+assert first.embedded['overhead-bike.mp4'] == (b.BASE.parent/'samples'/'overhead-bike.mp4').read_bytes()
+assert 'vfs:' in first.children['movie_input'].par.file.expr
+assert 'demo_walk' not in first.children and 'choose_source' not in first.children
+assert first.children['history'].inputs[0] == first.children['movie_matte']
+assert first.children['movie_matte'].inputs[0] == first.children['movie_input']
+assert first.children['movie_input'].par.resolutionw.val == first.children['movie_input'].par.resolutionh.val == 960
+assert '1.-smoothstep' in first.children['movie_matte_pixel'].text
+assert first.children['movie_matte'].par.vec1name.val == 'uTint'
+assert first.children['time_sculpture'].par.vec1name.val == 'uAxis'
+assert b.CFG['matte_mode']==4
 assert [n.name for n in first.children['diffusion_trail'].inputs] == ['history']+[f'age_{i:02d}' for i in range(1,9)]
 assert [n.name for n in first.children['time_sculpture'].inputs] == ['history']+[f'age_{i:02d}' for i in range(1,9)]
 for i in range(1,9):

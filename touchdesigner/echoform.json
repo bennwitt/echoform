@@ -1,15 +1,21 @@
 {
-  "preview_width": 960,
-  "preview_height": 540,
-  "matte_mode": 2,
-  "key": 0.06,
-  "feather": 0.1,
+  "matte_mode": 4,
+  "key": 0.18,
+  "feather": 0.12,
   "layers": 8,
-  "stride": 6,
+  "stride": 4,
   "trail_decay": 0.77,
   "trail_blur_px": 16,
   "trail_offset": 0,
   "sculpture_opacity": 0.93,
-  "sculpture_spacing": 0.045,
-  "sculpture_blur_px": 2
+  "sculpture_spacing": 0.025,
+  "sculpture_blur_px": 2,
+  "preview_max_dimension": 960,
+  "tint_strength": 0.93,
+  "tint_rgb": [
+    0.85,
+    0.94,
+    1.0
+  ],
+  "axis": 1
 }
