@@ -12,13 +12,32 @@
 ![GLSL](https://img.shields.io/badge/GLSL-GPU_rendering-5586a4?style=flat-square)
 ![Local first](https://img.shields.io/badge/local_first-no_cloud_required-74c69d?style=flat-square)
 
-[**See the effects**](#two-ways-to-see-time) · [**Scene composites**](#in-the-original-scene) · [**Get started**](#get-running) · [**Inside the engine**](#architecture) · [**Sound as a material**](#sound-as-a-material) · [**Roadmap**](#the-road-ahead)
+[**Watch the motion showcase**](#watch-over-the-lens) · [**See the effects**](#two-ways-to-see-time) · [**Scene composites**](#in-the-original-scene) · [**Get started**](#get-running) · [**Inside the engine**](#architecture) · [**Sound as a material**](#sound-as-a-material) · [**Roadmap**](#the-road-ahead)
 
 </div>
 
 ![Native ECHOFORM sculpture: mountain bike and rider stretched into layered temporal silhouettes](previews/bike_sculpture.png)
 
 *Over the Lens — native TouchDesigner output. Benn Witt jumps over a fixed camera on his mountain bike. The bright form is the current moment; the rainbow silhouettes are earlier moments, not AI-generated duplicates.*
+
+---
+
+## Watch Over the Lens
+
+![Looping original versus photographic sculpture: Benn jumps over the fixed camera, with a psychedelic space-time history trailing behind the actual rider](showcase/before-after.gif)
+
+**Left:** the original camera frame. **Right:** the scene-integrated psychedelic sculpture. Notice how the history stretches through the jump and dissolves at the camera-frame boundary after Benn exits. The two halves share the exact same sampled source moment.
+
+| Motion study | Play / download |
+| --- | --- |
+| Original footage (video-only source) | [Original MP4](samples/overhead-bike.mp4) |
+| Before / after, synchronized | [Comparison MP4](showcase/before-after.mp4) |
+| Temporal diffusion | [Isolated fading trail MP4](showcase/temporal-diffusion.mp4) |
+| Space-time sculpture | [Isolated layered sculpture MP4](showcase/space-time-sculpture.mp4) |
+| Photographic trail | [Scene-integrated diffusion MP4](showcase/photographic-trail.mp4) |
+| Photographic sculpture | [Scene-integrated layered spectrum MP4](showcase/photographic-sculpture.mp4) |
+
+These are actual **native TouchDesigner frame renders**, not generated or approximated still-image animations. All four effects are 540×960 H.264, 30 fps, 163 frames (5.43 seconds), silent and metadata-stripped. The comparison is 1080×960. The source was decoded and resampled to 540×960 lossless PNGs at 60 Hz for the render; every other native cook was exported, preserving the default four-frame sampling interval and synchronizing all outputs. Each of the 163 original-frame exports matched its corresponding normalized source frame pixel-for-pixel. The published original remains the unmodified video-only sample.
 
 ---
 
@@ -322,7 +341,8 @@ This proposed boundary keeps the native project usable without any model install
 | Serialization | `.toe` and `.tox` successfully saved |
 | Regression smoke test | Passed with an API double outside TouchDesigner |
 | Portable reopen/import | Not yet tested |
-| History reset, clip cuts, real-footage alpha, video export | Pending |
+| Native motion showcase | Four 163-frame, 30 fps MP4s and a synchronized original/effect comparison; all decoded and visually checked |
+| History reset, clip cuts, real-footage alpha, interactive Movie File Out export | Separate acceptance tests pending |
 | Audio features/modulation/sync | Planned; not yet implemented |
 
 Run the graph-structure smoke test:
@@ -350,6 +370,7 @@ echoform/
 ├── projects/
 │   ├── ECHOFORM.toe      # native project snapshot
 │   └── ECHOFORM.tox      # reusable component snapshot
+├── showcase/              # four native MP4 effects + side-by-side MP4 and GIF
 ├── samples/
 │   └── overhead-bike.mp4  # embedded default, replaceable via Video File
 └── previews/

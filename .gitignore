@@ -15,6 +15,11 @@ input/
 outputs/
 *.mp4
 !samples/overhead-bike.mp4
+!showcase/before-after.mp4
+!showcase/temporal-diffusion.mp4
+!showcase/space-time-sculpture.mp4
+!showcase/photographic-trail.mp4
+!showcase/photographic-sculpture.mp4
 *.mov
 *.mkv
 *.avi

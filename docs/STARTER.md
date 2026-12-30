@@ -68,7 +68,7 @@ Replace the placeholder path. Repeat builds create fresh components rather than 
 - Native demo verified on macOS: all four real-media output frames saved across the two native builds, no reported child operator errors, native project and reusable component serialized. See the [actual previews](../README.md#two-ways-to-see-time).
 - If the output is black, check the movie input and ensure it is playing during the jump; much of the opening shot is intentionally empty sky. Check the matte TOP's source and adjust the mode/threshold. If a shader reports an error, inspect its pixel DAT and uniform vector names.
 - Ensure all four GLSL Multi TOPs have nine age-ordered inputs and the original movie as input ten. Run `python3 touchdesigner/test_graph.py` from the repo root to check graph structure without TouchDesigner.
-- To capture a still, freeze the cache and use the output TOP's save image command. For motion, use Movie File Out TOP / Export Movie. Verify frame rate and actual exported frames. Video export and alternate alpha codecs still need separate acceptance tests.
+- To capture a still, freeze the cache and use the output TOP's save image command. For motion, use Movie File Out TOP / Export Movie. Verify frame rate and actual exported frames. The [native motion showcase](../README.md#watch-over-the-lens) is verified via frame-indexed exports; interactive Movie File Out and alternate alpha codecs still need separate acceptance tests.
 - Audio-reactive mapping, synchronized AV export, scene-cut detection, and local ML matte extraction are future work, not bundled functionality.
 
 See the [main README](../README.md) for architecture, creative controls, audio roadmap and known boundaries.
